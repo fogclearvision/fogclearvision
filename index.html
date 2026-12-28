@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -89,15 +89,15 @@
       font-size: 11px; color: #fff;
     }
 
-    /* Bottom Drawer (68px bottom padding clears Powered by Netlify badge) */
+    /* Bottom Drawer */
     .panel {
       position: absolute; left: 0; right: 0; bottom: 0; z-index: 12;
       background: var(--panel); backdrop-filter: blur(14px);
       border-top: 1px solid var(--border);
-      padding: 10px 14px 68px;
+      padding: 10px 14px 16px;
       transition: transform 0.25s ease;
     }
-    .panel.collapsed { transform: translateY(calc(100% - 96px)); }
+    .panel.collapsed { transform: translateY(calc(100% - 46px)); }
 
     .drawer-head {
       display: flex; align-items: center; justify-content: space-between;

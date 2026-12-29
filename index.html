@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Fog Clear Vision — Auto-Hide + Landscape</title>
+  <title>Fog Clear Vision — By Sukhvinder Singh</title>
   <!-- TensorFlow.js & COCO-SSD for 100% on-device vehicle detection -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
@@ -67,6 +67,76 @@
       font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .btn-pill.active { border-color: var(--accent); color: var(--accent); }
+
+    /* Floating Info Icon (auto-hides with ui-layer) */
+    .info-fab {
+      position: absolute;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+      width: 34px; height: 34px;
+      border-radius: 50%;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      color: var(--accent);
+      font-size: 15px; font-weight: 800; font-style: italic;
+      font-family: Georgia, serif;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      pointer-events: auto;
+      z-index: 12;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+    .info-fab:active { transform: scale(0.92); background: rgba(0, 229, 255, 0.2); }
+
+    /* Animated Credit Modal ("By Sukhvinder Singh") */
+    .credit-overlay {
+      position: absolute; inset: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(3, 6, 12, 0.55);
+      backdrop-filter: blur(8px);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+    .credit-overlay.show {
+      opacity: 1; pointer-events: auto;
+    }
+    .credit-card {
+      position: relative;
+      padding: 22px 32px;
+      border-radius: 20px;
+      background: rgba(10, 16, 26, 0.92);
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      box-shadow: 0 0 36px rgba(0, 229, 255, 0.22), 0 12px 30px rgba(0,0,0,0.6);
+      text-align: center;
+      transform: scale(0.72) translateY(20px);
+      opacity: 0;
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
+    }
+    .credit-overlay.show .credit-card {
+      transform: scale(1) translateY(0);
+      opacity: 1;
+    }
+    .credit-title {
+      font-size: 11px; letter-spacing: 2.2px; text-transform: uppercase;
+      color: var(--muted); margin-bottom: 6px;
+    }
+    .credit-name {
+      font-size: 22px; font-weight: 800; letter-spacing: 0.4px;
+      background: linear-gradient(90deg, #ffffff, #00e5ff, #38bdf8, #ffffff);
+      background-size: 250% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      animation: shimmer 3s linear infinite;
+    }
+    .credit-sub {
+      font-size: 11px; color: var(--muted); margin-top: 8px; opacity: 0.85;
+    }
+    @keyframes shimmer {
+      0% { background-position: 0% center; }
+      100% { background-position: 250% center; }
+    }
 
     /* Minimal Distance Pill */
     .dist-pill {
@@ -143,6 +213,7 @@
       .grid-2 { grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
       .bottom-dock { padding-bottom: max(10px, env(safe-area-inset-bottom)); gap: 6px; }
       .mode-btn { padding: 6px 10px; max-width: 120px; }
+      .info-fab { bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)); }
     }
 
     .split-handle {
@@ -181,6 +252,15 @@
       <div class="start-hint">Auto-hide UI (4s) • Tap ↻ for Landscape</div>
     </div>
 
+    <!-- Animated Info Credit Overlay -->
+    <div class="credit-overlay" id="creditOverlay">
+      <div class="credit-card">
+        <div class="credit-title">Fog Clear Vision</div>
+        <div class="credit-name">By Sukhvinder Singh</div>
+        <div class="credit-sub">Tap anywhere to close</div>
+      </div>
+    </div>
+
     <!-- Auto-Hiding UI Layer -->
     <div class="ui-layer" id="uiLayer">
       <div class="topbar">
@@ -196,6 +276,9 @@
           <button class="btn-pill" id="btnFull" title="Fullscreen">⛶</button>
         </div>
       </div>
+
+      <!-- Floating Info Icon -->
+      <button class="info-fab" id="btnInfo" title="Info">i</button>
 
       <div class="bottom-dock">
         <div class="sliders-sheet" id="slidersSheet">
@@ -245,6 +328,7 @@
     const gl = glCanvas.getContext('webgl', { preserveDrawingBuffer: true });
     const uiLayer = document.getElementById('uiLayer');
     const slidersSheet = document.getElementById('slidersSheet');
+    const creditOverlay = document.getElementById('creditOverlay');
 
     let useCamera = false;
     let aiEnabled = true;
@@ -273,13 +357,27 @@
       uiLayer.classList.remove('hidden');
       clearTimeout(hideTimer);
       hideTimer = setTimeout(() => {
-        if (!slidersSheet.classList.contains('open') && useCamera) {
+        if (!slidersSheet.classList.contains('open') && !creditOverlay.classList.contains('show') && useCamera) {
           uiLayer.classList.add('hidden');
         }
       }, 4000);
     }
 
+    // Floating Info button -> animated credit overlay
+    el('btnInfo').addEventListener('click', (e) => {
+      e.stopPropagation();
+      creditOverlay.classList.add('show');
+      clearTimeout(hideTimer);
+    });
+
+    creditOverlay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      creditOverlay.classList.remove('show');
+      wakeUI();
+    });
+
     document.getElementById('appRoot').addEventListener('pointerdown', (e) => {
+      if (e.target.closest('#creditOverlay') || e.target.closest('#btnInfo')) return;
       if (e.target.closest('.ui-layer') && !e.target.closest('#btnFull') && !e.target.closest('#btnRotate')) {
         wakeUI();
       } else if (uiLayer.classList.contains('hidden')) {
@@ -456,7 +554,7 @@
     }
     setInterval(runDetection, 220);
 
-    // WebGL Shader with object-fit: cover UV scaling (prevents stretching in landscape/portrait)
+    // WebGL Shader with object-fit: cover UV scaling
     const vsSrc = `
       attribute vec2 aPos;
       varying vec2 vUv;
@@ -590,7 +688,6 @@
           closestClass = det.class;
         }
 
-        // Map video coordinates into object-fit: cover canvas space
         const nx1 = bx / video.videoWidth, ny1 = by / video.videoHeight;
         const nx2 = (bx + bw) / video.videoWidth, ny2 = (by + bh) / video.videoHeight;
         const x = ((nx1 - coverOffX) / coverScaleX) * w;
@@ -650,7 +747,6 @@
         srcW = simCanvas.width; srcH = simCanvas.height;
       }
 
-      // Compute object-fit: cover UV scaling
       const canvasAspect = glCanvas.width / Math.max(1, glCanvas.height);
       const srcAspect = srcW / Math.max(1, srcH);
       let uvScaleX = 1, uvScaleY = 1;

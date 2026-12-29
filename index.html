@@ -2,19 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Fog Clear Vision + Auto AI Distance</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Fog Clear Vision — Auto-Hide Fullscreen</title>
   <!-- TensorFlow.js & COCO-SSD for 100% on-device vehicle detection -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <style>
     :root {
-      --bg: #0b0f14;
-      --panel: rgba(13, 19, 27, 0.90);
-      --border: rgba(255, 255, 255, 0.14);
+      --bg: #05080c;
+      --glass: rgba(10, 15, 22, 0.72);
+      --border: rgba(255, 255, 255, 0.16);
       --accent: #00e5ff;
-      --text: #eef3f8;
-      --muted: #98a6b5;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
       --danger: #ff4757;
       --warn: #ffa502;
       --safe: #2ed573;
@@ -26,57 +28,121 @@
       background: var(--bg); color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       overflow: hidden;
+      user-select: none;
     }
 
-    .app { position: relative; width: 100%; height: 100%; }
+    .app { position: relative; width: 100vw; height: 100dvh; overflow: hidden; }
 
     canvas#glCanvas, canvas#hudCanvas {
       position: absolute; inset: 0; width: 100%; height: 100%; display: block;
     }
     canvas#hudCanvas { pointer-events: none; z-index: 2; }
 
-    /* Top bar */
-    .topbar {
-      position: absolute; top: 0; left: 0; right: 0; z-index: 10;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 12px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.78), transparent);
+    /* Auto-hide wrapper for UI chrome */
+    .ui-layer {
+      position: absolute; inset: 0; z-index: 10;
       pointer-events: none;
+      transition: opacity 0.45s ease;
     }
-    .topbar > * { pointer-events: auto; }
-    .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; }
+    .ui-layer.hidden {
+      opacity: 0;
+    }
+    .ui-layer.hidden * {
+      pointer-events: none !important;
+    }
+
+    /* Top floating bar */
+    .topbar {
+      position: absolute; top: 0; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+      pointer-events: auto;
+    }
+    .brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; letter-spacing: 0.3px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--safe); box-shadow: 0 0 8px var(--safe); }
     .dot.sim { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 
-    .badge-row { display: flex; gap: 6px; align-items: center; }
-    .btn-sm {
-      background: rgba(15, 22, 32, 0.85); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 6px 9px; font-size: 11px; font-weight: 600; cursor: pointer;
+    .actions { display: flex; gap: 6px; align-items: center; }
+    .btn-pill {
+      background: var(--glass); backdrop-filter: blur(12px);
+      color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 11px;
+      font-size: 11px; font-weight: 600; cursor: pointer;
     }
-    .btn-sm.active { border-color: var(--accent); color: var(--accent); }
+    .btn-pill.active { border-color: var(--accent); color: var(--accent); }
+    .btn-pill.primary { background: var(--accent); color: #041018; border-color: var(--accent); }
 
-    /* Closest Vehicle Pill */
+    /* Minimal Distance Pill (stays faintly visible even when UI hides if a vehicle is detected) */
     .dist-pill {
-      position: absolute; top: 50px; left: 50%; transform: translateX(-50%);
-      z-index: 10; background: rgba(10, 16, 24, 0.88);
+      position: absolute; top: max(54px, calc(env(safe-area-inset-top) + 42px)); left: 50%;
+      transform: translateX(-50%); z-index: 8;
+      background: rgba(8, 12, 18, 0.72); backdrop-filter: blur(10px);
       border: 1px solid var(--border); border-radius: 999px;
-      padding: 6px 14px; display: flex; align-items: center; gap: 8px;
-      font-size: 12px; backdrop-filter: blur(8px); white-space: nowrap;
+      padding: 5px 14px; display: flex; align-items: center; gap: 8px;
+      font-size: 12px; pointer-events: none;
+      transition: opacity 0.35s ease;
     }
     .dist-pill .val { font-size: 16px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
     .dist-pill.warn .val { color: var(--warn); }
     .dist-pill.danger .val { color: var(--danger); }
 
-    /* AI status badge */
-    .ai-status {
-      position: absolute; top: 92px; left: 50%; transform: translateX(-50%);
-      z-index: 10; font-size: 11px; color: var(--muted);
-      background: rgba(0,0,0,0.55); padding: 3px 10px; border-radius: 999px;
-      pointer-events: none;
+    /* Center Start Camera prompt (shown only before camera starts) */
+    .start-overlay {
+      position: absolute; inset: 0; z-index: 15;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; pointer-events: none;
+    }
+    .start-btn {
+      pointer-events: auto;
+      background: rgba(0, 229, 255, 0.92); color: #041018;
+      border: none; border-radius: 999px;
+      padding: 14px 28px; font-size: 15px; font-weight: 800;
+      box-shadow: 0 8px 30px rgba(0, 229, 255, 0.35);
+      cursor: pointer;
+    }
+    .start-hint {
+      font-size: 12px; color: #e2e8f0;
+      background: rgba(0,0,0,0.55); padding: 4px 12px; border-radius: 999px;
     }
 
-    /* Split line handle */
+    /* Quick Filter Floating Dock (Bottom) */
+    .bottom-dock {
+      position: absolute; left: 0; right: 0; bottom: 0;
+      padding: 12px 14px max(18px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, rgba(0,0,0,0.82), transparent);
+      display: flex; flex-direction: column; gap: 10px;
+      pointer-events: auto;
+    }
+
+    .modes-row {
+      display: flex; gap: 6px; justify-content: center;
+    }
+    .mode-btn {
+      flex: 1; max-width: 110px; padding: 8px 6px; font-size: 11px; font-weight: 700;
+      border-radius: 999px; border: 1px solid var(--border);
+      background: var(--glass); backdrop-filter: blur(12px);
+      color: var(--text); cursor: pointer;
+    }
+    .mode-btn.active { background: var(--accent); color: #041018; border-color: var(--accent); }
+
+    /* Expandable Sliders Sheet */
+    .sliders-sheet {
+      background: var(--glass); backdrop-filter: blur(16px);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 12px 14px;
+      display: none;
+    }
+    .sliders-sheet.open { display: block; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .ctrl label {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: var(--muted); margin-bottom: 3px;
+    }
+    .ctrl label span { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+    input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; margin: 0; }
+
     .split-handle {
       position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.85);
       z-index: 5; pointer-events: none;
@@ -85,59 +151,14 @@
       position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
       width: 28px; height: 28px; border-radius: 50%;
       background: rgba(0,0,0,0.65); border: 2px solid #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 11px; color: #fff;
+      display: flex; align-items: center; justify-content: center; font-size: 11px;
     }
 
-    /* Bottom Drawer (68px bottom padding clears Powered by Netlify badge) */
-    .panel {
-      position: absolute; left: 0; right: 0; bottom: 0; z-index: 12;
-      background: var(--panel); backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border);
-      padding: 10px 14px 16px;
-      transition: transform 0.25s ease;
-    }
-    .panel.collapsed { transform: translateY(calc(100% - 96px)); }
-
-    .drawer-head {
-      display: flex; align-items: center; justify-content: space-between;
-      margin-bottom: 10px;
-    }
-    .tabs { display: flex; gap: 6px; }
-    .tab {
-      background: rgba(255,255,255,0.06); color: var(--muted);
-      border: 1px solid transparent; border-radius: 8px;
-      padding: 5px 10px; font-size: 12px; font-weight: 600; cursor: pointer;
-    }
-    .tab.active { background: rgba(0, 229, 255, 0.14); color: var(--accent); border-color: rgba(0, 229, 255, 0.4); }
-
-    .tab-content { display: none; }
-    .tab-content.active { display: block; }
-
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
-    .ctrl label {
-      display: flex; justify-content: space-between;
-      font-size: 11px; color: var(--muted); margin-bottom: 4px;
-    }
-    .ctrl label span { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
-    input[type=range] {
-      width: 100%; accent-color: var(--accent); height: 22px; margin: 0;
-    }
-
-    .modes { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-    .mode-btn {
-      flex: 1; min-width: 72px; padding: 7px 6px; font-size: 11px; font-weight: 600;
-      border-radius: 8px; border: 1px solid var(--border);
-      background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer;
-    }
-    .mode-btn.active { background: var(--accent); color: #051018; border-color: var(--accent); }
-
-    .note { font-size: 11px; color: var(--muted); margin-top: 8px; line-height: 1.35; }
     video#video { display: none; }
   </style>
 </head>
 <body>
-  <div class="app">
+  <div class="app" id="appRoot">
     <video id="video" playsinline muted autoplay></video>
     <canvas id="glCanvas"></canvas>
     <canvas id="hudCanvas"></canvas>
@@ -146,88 +167,68 @@
       <div class="split-knob">⇆</div>
     </div>
 
-    <div class="topbar">
-      <div class="brand">
-        <span class="dot sim" id="statusDot"></span>
-        <span>Fog Clear AI</span>
-      </div>
-      <div class="badge-row">
-        <button class="btn-sm" id="btnCam">Start Camera</button>
-        <button class="btn-sm active" id="btnAI">AI: ON</button>
-        <button class="btn-sm active" id="btnGrid">Grid: ON</button>
-        <button class="btn-sm" id="btnSnap">Snap</button>
-      </div>
-    </div>
-
+    <!-- Minimal Distance Pill -->
     <div class="dist-pill" id="distPill">
-      <span id="distLabel">CLOSEST:</span>
+      <span id="distLabel">AI:</span>
       <span class="val" id="distValue">-- m</span>
     </div>
-    <div class="ai-status" id="aiStatus">Loading AI vehicle model...</div>
 
-    <div class="panel" id="panel">
-      <div class="drawer-head">
-        <div class="tabs">
-          <button class="tab active" data-tab="fog">Fog Filters</button>
-          <button class="tab" data-tab="calib">AI & Grid Calib</button>
+    <!-- Initial Fullscreen Camera Trigger -->
+    <div class="start-overlay" id="startOverlay">
+      <button class="start-btn" id="btnStartMain">Start Fullscreen Camera</button>
+      <div class="start-hint">Controls auto-hide after 4s • Tap screen anytime</div>
+    </div>
+
+    <!-- Auto-Hiding UI Layer -->
+    <div class="ui-layer" id="uiLayer">
+      <div class="topbar">
+        <div class="brand">
+          <span class="dot sim" id="statusDot"></span>
+          <span>Fog Clear</span>
         </div>
-        <button class="btn-sm" id="btnTogglePanel">Hide ▾</button>
+        <div class="actions">
+          <button class="btn-pill active" id="btnAI">AI</button>
+          <button class="btn-pill active" id="btnGrid">Grid</button>
+          <button class="btn-pill" id="btnTune">Tune</button>
+          <button class="btn-pill" id="btnFull" title="Fullscreen">⛶</button>
+        </div>
       </div>
 
-      <!-- Fog Tab -->
-      <div class="tab-content active" id="tab-fog">
-        <div class="grid-2">
-          <div class="ctrl">
-            <label>Dehaze <span id="vDehaze">0.65</span></label>
-            <input type="range" id="dehaze" min="0" max="1" step="0.01" value="0.65">
-          </div>
-          <div class="ctrl">
-            <label>Contrast <span id="vContrast">1.35</span></label>
-            <input type="range" id="contrast" min="0.8" max="2.2" step="0.02" value="1.35">
-          </div>
-          <div class="ctrl">
-            <label>Sharpness <span id="vSharp">0.45</span></label>
-            <input type="range" id="sharp" min="0" max="1.2" step="0.02" value="0.45">
-          </div>
-          <div class="ctrl">
-            <label>Gamma / Night <span id="vGamma">0.90</span></label>
-            <input type="range" id="gamma" min="0.5" max="1.6" step="0.02" value="0.90">
-          </div>
-          <div class="ctrl" style="grid-column: span 2;">
-            <label>Split Screen (Original ← | → Clear) <span id="vSplit">100%</span></label>
-            <input type="range" id="split" min="0" max="1" step="0.01" value="1">
+      <div class="bottom-dock">
+        <div class="sliders-sheet" id="slidersSheet">
+          <div class="grid-2">
+            <div class="ctrl">
+              <label>Dehaze <span id="vDehaze">0.65</span></label>
+              <input type="range" id="dehaze" min="0" max="1" step="0.01" value="0.65">
+            </div>
+            <div class="ctrl">
+              <label>Contrast <span id="vContrast">1.35</span></label>
+              <input type="range" id="contrast" min="0.8" max="2.2" step="0.02" value="1.35">
+            </div>
+            <div class="ctrl">
+              <label>Sharpness <span id="vSharp">0.45</span></label>
+              <input type="range" id="sharp" min="0" max="1.2" step="0.02" value="0.45">
+            </div>
+            <div class="ctrl">
+              <label>Gamma <span id="vGamma">0.90</span></label>
+              <input type="range" id="gamma" min="0.5" max="1.6" step="0.02" value="0.90">
+            </div>
+            <div class="ctrl">
+              <label>Split View <span id="vSplit">100%</span></label>
+              <input type="range" id="split" min="0" max="1" step="0.01" value="1">
+            </div>
+            <div class="ctrl">
+              <label>Camera FOV <span id="vFov">64°</span></label>
+              <input type="range" id="camFov" min="45" max="85" step="1" value="64">
+            </div>
           </div>
         </div>
-        <div class="modes">
+
+        <div class="modes-row">
           <button class="mode-btn active" data-mode="0">Normal</button>
           <button class="mode-btn" data-mode="1">Amber Fog</button>
           <button class="mode-btn" data-mode="2">Night Green</button>
           <button class="mode-btn" data-mode="3">Edge HUD</button>
-        </div>
-      </div>
-
-      <!-- Calib Tab -->
-      <div class="tab-content" id="tab-calib">
-        <div class="grid-2">
-          <div class="ctrl">
-            <label>Camera FOV (deg) <span id="vFov">64°</span></label>
-            <input type="range" id="camFov" min="45" max="85" step="1" value="64">
-          </div>
-          <div class="ctrl">
-            <label>Min Confidence <span id="vConf">45%</span></label>
-            <input type="range" id="minConf" min="25" max="80" step="5" value="45">
-          </div>
-          <div class="ctrl">
-            <label>Horizon Line Y <span id="vHorizon">44%</span></label>
-            <input type="range" id="horizonY" min="25" max="65" step="0.5" value="44">
-          </div>
-          <div class="ctrl">
-            <label>Grid Height Scale <span id="vScale">1.00x</span></label>
-            <input type="range" id="gridScale" min="0.5" max="1.8" step="0.02" value="1.00">
-          </div>
-        </div>
-        <div class="note">
-          <strong>Auto Detection:</strong> AI automatically detects cars, trucks, buses, motorcycles, and bicycles and calculates approximate distance locally on your phone (no uploads). Very dense fog can hide shapes and affect accuracy (±20–30%).
         </div>
       </div>
     </div>
@@ -239,87 +240,105 @@
     const hudCanvas = document.getElementById('hudCanvas');
     const hudCtx = hudCanvas.getContext('2d');
     const gl = glCanvas.getContext('webgl', { preserveDrawingBuffer: true });
+    const uiLayer = document.getElementById('uiLayer');
+    const slidersSheet = document.getElementById('slidersSheet');
 
     let useCamera = false;
     let aiEnabled = true;
     let showGrid = true;
     let currentMode = 0;
+    let hideTimer = null;
 
-    // AI model & latest detections
     let aiModel = null;
     let isDetecting = false;
     let detections = [];
 
-    // Average real-world vehicle widths (meters)
     const VEHICLE_WIDTHS = {
-      'car': 1.80,
-      'truck': 2.45,
-      'bus': 2.50,
-      'motorcycle': 0.80,
-      'bicycle': 0.60,
-      'person': 0.50
+      'car': 1.80, 'truck': 2.45, 'bus': 2.50,
+      'motorcycle': 0.80, 'bicycle': 0.60, 'person': 0.50
     };
 
     const el = id => document.getElementById(id);
     const controls = {
       dehaze: el('dehaze'), contrast: el('contrast'), sharp: el('sharp'),
-      gamma: el('gamma'), split: el('split'),
-      camFov: el('camFov'), minConf: el('minConf'),
-      horizonY: el('horizonY'), gridScale: el('gridScale')
+      gamma: el('gamma'), split: el('split'), camFov: el('camFov')
     };
 
-    // Load COCO-SSD model locally in browser
+    // Auto-hide UI after 4 seconds of inactivity
+    function wakeUI() {
+      uiLayer.classList.remove('hidden');
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        if (!slidersSheet.classList.contains('open') && useCamera) {
+          uiLayer.classList.add('hidden');
+        }
+      }, 4000);
+    }
+
+    document.getElementById('appRoot').addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.ui-layer') && !e.target.closest('#btnFull')) {
+        wakeUI();
+      } else if (uiLayer.classList.contains('hidden')) {
+        wakeUI();
+      } else if (useCamera && !slidersSheet.classList.contains('open')) {
+        uiLayer.classList.add('hidden');
+        clearTimeout(hideTimer);
+      }
+    });
+
+    // Load COCO-SSD model silently
     async function loadAI() {
       try {
-        el('aiStatus').textContent = 'Loading AI vehicle model...';
+        el('distLabel').textContent = 'AI Loading...';
         aiModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
-        el('aiStatus').textContent = 'AI Ready • Detecting vehicles';
-        setTimeout(() => { el('aiStatus').style.opacity = '0.6'; }, 2500);
+        el('distLabel').textContent = 'AI:';
       } catch (e) {
-        el('aiStatus').textContent = 'AI Load Failed (check internet once)';
+        el('distLabel').textContent = 'AI Off:';
       }
     }
     loadAI();
 
-    // Tabs
-    document.querySelectorAll('.tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab, .tab-content').forEach(x => x.classList.remove('active'));
-        btn.classList.add('active');
-        el('tab-' + btn.dataset.tab).classList.add('active');
-      });
+    // Controls toggle
+    el('btnTune').addEventListener('click', (e) => {
+      e.stopPropagation();
+      slidersSheet.classList.toggle('open');
+      el('btnTune').classList.toggle('active', slidersSheet.classList.contains('open'));
+      wakeUI();
     });
 
-    el('btnTogglePanel').addEventListener('click', () => {
-      const p = el('panel');
-      p.classList.toggle('collapsed');
-      el('btnTogglePanel').textContent = p.classList.contains('collapsed') ? 'Show ▴' : 'Hide ▾';
-    });
-
-    el('btnAI').addEventListener('click', () => {
+    el('btnAI').addEventListener('click', (e) => {
+      e.stopPropagation();
       aiEnabled = !aiEnabled;
-      el('btnAI').textContent = aiEnabled ? 'AI: ON' : 'AI: OFF';
       el('btnAI').classList.toggle('active', aiEnabled);
-      if (!aiEnabled) {
-        detections = [];
-        el('distValue').textContent = '-- m';
-        el('aiStatus').textContent = 'AI Paused';
-      } else {
-        el('aiStatus').textContent = aiModel ? 'AI Ready • Detecting vehicles' : 'Loading AI vehicle model...';
-      }
+      el('distPill').style.display = aiEnabled ? 'flex' : 'none';
+      if (!aiEnabled) detections = [];
+      wakeUI();
     });
 
-    el('btnGrid').addEventListener('click', () => {
+    el('btnGrid').addEventListener('click', (e) => {
+      e.stopPropagation();
       showGrid = !showGrid;
-      el('btnGrid').textContent = showGrid ? 'Grid: ON' : 'Grid: OFF';
       el('btnGrid').classList.toggle('active', showGrid);
+      wakeUI();
+    });
+
+    el('btnFull').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+      wakeUI();
     });
 
     document.querySelectorAll('.mode-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         currentMode = parseInt(btn.dataset.mode, 10);
+        wakeUI();
       });
     });
 
@@ -330,20 +349,20 @@
       el('vGamma').textContent = Number(controls.gamma.value).toFixed(2);
       el('vSplit').textContent = Math.round(controls.split.value * 100) + '%';
       el('vFov').textContent = controls.camFov.value + '°';
-      el('vConf').textContent = controls.minConf.value + '%';
-      el('vHorizon').textContent = controls.horizonY.value + '%';
-      el('vScale').textContent = Number(controls.gridScale.value).toFixed(2) + 'x';
 
       const splitPct = parseFloat(controls.split.value);
       const handle = el('splitHandle');
       handle.style.display = (splitPct <= 0.01 || splitPct >= 0.99) ? 'none' : 'block';
       handle.style.left = (splitPct * 100) + '%';
     }
-    Object.values(controls).forEach(c => c.addEventListener('input', updateLabels));
+    Object.values(controls).forEach(c => c.addEventListener('input', () => {
+      updateLabels();
+      wakeUI();
+    }));
     updateLabels();
 
-    // Start rear camera
-    el('btnCam').addEventListener('click', async () => {
+    // Start rear camera + attempt fullscreen
+    el('btnStartMain').addEventListener('click', async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -353,32 +372,21 @@
         await video.play();
         useCamera = true;
         el('statusDot').classList.remove('sim');
-        el('btnCam').textContent = 'Camera Active';
+        el('startOverlay').style.display = 'none';
+        document.documentElement.requestFullscreen?.().catch(() => {});
+        wakeUI();
       } catch (err) {
-        alert('Camera blocked or unavailable. Make sure this page is hosted over HTTPS (e.g., Netlify Drop) and camera permission is allowed.\n\nError: ' + err.message);
+        alert('Camera permission blocked. Make sure this page is opened via HTTPS (GitHub Pages / Netlify) and camera access is allowed.\n\nError: ' + err.message);
       }
     });
 
-    // Save snapshot
-    el('btnSnap').addEventListener('click', () => {
-      const out = document.createElement('canvas');
-      out.width = glCanvas.width; out.height = glCanvas.height;
-      const octx = out.getContext('2d');
-      octx.drawImage(glCanvas, 0, 0);
-      octx.drawImage(hudCanvas, 0, 0);
-      const a = document.createElement('a');
-      a.href = out.toDataURL('image/png');
-      a.download = 'fog-clear-ai.png';
-      a.click();
-    });
-
-    // Foggy road simulator fallback
+    // Foggy road simulator fallback (before camera starts)
     const simCanvas = document.createElement('canvas');
     simCanvas.width = 640; simCanvas.height = 360;
     const sctx = simCanvas.getContext('2d');
     function drawSimulator(t) {
       const w = simCanvas.width, h = simCanvas.height;
-      const hy = h * (parseFloat(controls.horizonY.value) / 100);
+      const hy = h * 0.44;
       const sky = sctx.createLinearGradient(0, 0, 0, hy);
       sky.addColorStop(0, '#7e8c99'); sky.addColorStop(1, '#c8d1d9');
       sctx.fillStyle = sky; sctx.fillRect(0, 0, w, hy);
@@ -388,7 +396,7 @@
       sctx.moveTo(w * 0.45, hy); sctx.lineTo(w * 0.55, hy);
       sctx.lineTo(w * 0.95, h); sctx.lineTo(w * 0.05, h);
       sctx.closePath(); sctx.fill();
-      sctx.strokeStyle = 'rgba(255,255,255,0.55)'; sctx.lineWidth = 3;
+      sctx.strokeStyle = 'rgba(255,255,255,0.5)'; sctx.lineWidth = 3;
       const off = (t * 0.002) % 1;
       for (let i = 0; i < 6; i++) {
         const p = (i + off) / 6;
@@ -396,27 +404,19 @@
         const y2 = hy + Math.pow(Math.min(1, p + 0.07), 2) * (h - hy);
         sctx.beginPath(); sctx.moveTo(w / 2, y1); sctx.lineTo(w / 2, y2); sctx.stroke();
       }
-      const carW = w * 0.16, carH = carW * 0.58;
-      const cx = w / 2 - carW / 2, cy = hy + (h - hy) * 0.14;
-      sctx.fillStyle = '#1e272e';
-      sctx.fillRect(cx, cy, carW, carH);
-      sctx.fillStyle = '#ff4757';
-      sctx.fillRect(cx + 8, cy + carH * 0.45, 14, 7);
-      sctx.fillRect(cx + carW - 22, cy + carH * 0.45, 14, 7);
       const veil = sctx.createLinearGradient(0, hy - 20, 0, h);
-      veil.addColorStop(0, 'rgba(215,222,228,0.80)');
-      veil.addColorStop(0.5, 'rgba(210,218,224,0.42)');
-      veil.addColorStop(1, 'rgba(200,208,215,0.16)');
+      veil.addColorStop(0, 'rgba(215,222,228,0.82)');
+      veil.addColorStop(0.5, 'rgba(210,218,224,0.40)');
+      veil.addColorStop(1, 'rgba(200,208,215,0.12)');
       sctx.fillStyle = veil; sctx.fillRect(0, 0, w, h);
     }
 
-    // Run AI detection periodically (keeps FPS smooth)
+    // Periodic AI vehicle detection
     async function runDetection() {
       if (aiModel && aiEnabled && useCamera && video.readyState >= 2 && !isDetecting) {
         isDetecting = true;
         try {
-          const minScore = parseFloat(controls.minConf.value) / 100;
-          const preds = await aiModel.detect(video, 8, minScore);
+          const preds = await aiModel.detect(video, 8, 0.45);
           detections = preds.filter(p => VEHICLE_WIDTHS[p.class]);
         } catch (_) {}
         isDetecting = false;
@@ -424,7 +424,7 @@
     }
     setInterval(runDetection, 220);
 
-    // WebGL Shader Setup
+    // WebGL Shader
     const vsSrc = `
       attribute vec2 aPos;
       varying vec2 vUv;
@@ -504,41 +504,37 @@
 
     const uLoc = name => gl.getUniformLocation(prog, name);
 
-    // Draw Grid & AI Bounding Boxes + Live Distance
     function drawHUD() {
       const w = hudCanvas.width, h = hudCanvas.height;
       hudCtx.clearRect(0, 0, w, h);
 
-      // 1. Optional 10m / 20m / 30m road perspective grid
       if (showGrid) {
-        const hy = h * (parseFloat(controls.horizonY.value) / 100);
-        const scale = parseFloat(controls.gridScale.value);
+        const hy = h * 0.44;
         hudCtx.save();
         hudCtx.lineWidth = Math.max(1.5, w * 0.002);
-        hudCtx.strokeStyle = 'rgba(0, 229, 255, 0.30)';
+        hudCtx.strokeStyle = 'rgba(0, 229, 255, 0.25)';
         hudCtx.beginPath();
         hudCtx.moveTo(w * 0.42, hy); hudCtx.lineTo(w * 0.08, h * 0.92);
         hudCtx.moveTo(w * 0.58, hy); hudCtx.lineTo(w * 0.92, h * 0.92);
         hudCtx.stroke();
 
         const markers = [
-          { label: '30m', yFrac: 0.14 * scale, halfW: 0.13, color: '#2ed573' },
-          { label: '20m', yFrac: 0.25 * scale, halfW: 0.20, color: '#ffa502' },
-          { label: '10m', yFrac: 0.44 * scale, halfW: 0.31, color: '#ff4757' }
+          { label: '30m', yFrac: 0.14, halfW: 0.13, color: '#2ed573' },
+          { label: '20m', yFrac: 0.25, halfW: 0.20, color: '#ffa502' },
+          { label: '10m', yFrac: 0.44, halfW: 0.31, color: '#ff4757' }
         ];
         markers.forEach(m => {
-          const y = hy + (h - hy) * Math.min(0.88, m.yFrac);
+          const y = hy + (h - hy) * m.yFrac;
           const x1 = w * (0.5 - m.halfW), x2 = w * (0.5 + m.halfW);
-          hudCtx.strokeStyle = m.color; hudCtx.lineWidth = 2.2;
+          hudCtx.strokeStyle = m.color; hudCtx.lineWidth = 2;
           hudCtx.beginPath(); hudCtx.moveTo(x1, y); hudCtx.lineTo(x2, y); hudCtx.stroke();
           hudCtx.fillStyle = m.color;
-          hudCtx.font = `bold ${Math.max(12, Math.round(w * 0.017))}px system-ui, sans-serif`;
+          hudCtx.font = `bold ${Math.max(12, Math.round(w * 0.016))}px system-ui, sans-serif`;
           hudCtx.fillText(m.label, x2 + 8, y + 5);
         });
         hudCtx.restore();
       }
 
-      // 2. AI Auto-Detected Vehicles + Distance Calculation
       if (!aiEnabled || !useCamera || video.videoWidth === 0) return;
 
       const scaleX = w / video.videoWidth;
@@ -564,18 +560,17 @@
         const color = estDist < 12 ? '#ff4757' : estDist < 22 ? '#ffa502' : '#2ed573';
 
         hudCtx.save();
-        hudCtx.strokeStyle = color;
-        hudCtx.lineWidth = 3;
+        hudCtx.strokeStyle = color; hudCtx.lineWidth = 2.8;
         hudCtx.strokeRect(x, y, rectW, rectH);
 
-        const label = `${det.class.toUpperCase()}  ${estDist.toFixed(1)} m`;
-        hudCtx.font = `bold ${Math.max(13, Math.round(w * 0.018))}px system-ui, sans-serif`;
+        const label = `${det.class.toUpperCase()} ${estDist.toFixed(1)}m`;
+        hudCtx.font = `bold ${Math.max(12, Math.round(w * 0.017))}px system-ui, sans-serif`;
         const tw = hudCtx.measureText(label).width;
-        const tagY = Math.max(24, y - 6);
+        const tagY = Math.max(22, y - 6);
         hudCtx.fillStyle = color;
-        hudCtx.fillRect(x, tagY - 20, tw + 12, 22);
-        hudCtx.fillStyle = '#071018';
-        hudCtx.fillText(label, x + 6, tagY - 4);
+        hudCtx.fillRect(x, tagY - 19, tw + 10, 20);
+        hudCtx.fillStyle = '#050a0f';
+        hudCtx.fillText(label, x + 5, tagY - 4);
         hudCtx.restore();
       });
 
@@ -587,7 +582,7 @@
         el('distLabel').textContent = closestClass.toUpperCase() + ':';
         el('distValue').textContent = closestDist.toFixed(1) + ' m';
       } else {
-        el('distLabel').textContent = 'CLOSEST:';
+        el('distLabel').textContent = 'AI:';
         el('distValue').textContent = '-- m';
       }
     }
@@ -629,3 +624,4 @@
   </script>
 </body>
 </html>
+

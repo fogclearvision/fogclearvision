@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Fog Clear Vision — Auto-Hide Fullscreen</title>
+  <title>Fog Clear Vision — Auto-Hide + Landscape</title>
   <!-- TensorFlow.js & COCO-SSD for 100% on-device vehicle detection -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
   <style>
     :root {
       --bg: #05080c;
-      --glass: rgba(10, 15, 22, 0.72);
+      --glass: rgba(10, 15, 22, 0.74);
       --border: rgba(255, 255, 255, 0.16);
       --accent: #00e5ff;
       --text: #f1f5f9;
@@ -38,24 +38,20 @@
     }
     canvas#hudCanvas { pointer-events: none; z-index: 2; }
 
-    /* Auto-hide wrapper for UI chrome */
+    /* Auto-hide wrapper */
     .ui-layer {
       position: absolute; inset: 0; z-index: 10;
       pointer-events: none;
       transition: opacity 0.45s ease;
     }
-    .ui-layer.hidden {
-      opacity: 0;
-    }
-    .ui-layer.hidden * {
-      pointer-events: none !important;
-    }
+    .ui-layer.hidden { opacity: 0; }
+    .ui-layer.hidden * { pointer-events: none !important; }
 
     /* Top floating bar */
     .topbar {
       position: absolute; top: 0; left: 0; right: 0;
       display: flex; align-items: center; justify-content: space-between;
-      padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
       background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
       pointer-events: auto;
     }
@@ -67,27 +63,25 @@
     .btn-pill {
       background: var(--glass); backdrop-filter: blur(12px);
       color: var(--text); border: 1px solid var(--border);
-      border-radius: 999px; padding: 6px 11px;
+      border-radius: 999px; padding: 6px 10px;
       font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .btn-pill.active { border-color: var(--accent); color: var(--accent); }
-    .btn-pill.primary { background: var(--accent); color: #041018; border-color: var(--accent); }
 
-    /* Minimal Distance Pill (stays faintly visible even when UI hides if a vehicle is detected) */
+    /* Minimal Distance Pill */
     .dist-pill {
-      position: absolute; top: max(54px, calc(env(safe-area-inset-top) + 42px)); left: 50%;
+      position: absolute; top: max(50px, calc(env(safe-area-inset-top) + 38px)); left: 50%;
       transform: translateX(-50%); z-index: 8;
       background: rgba(8, 12, 18, 0.72); backdrop-filter: blur(10px);
       border: 1px solid var(--border); border-radius: 999px;
-      padding: 5px 14px; display: flex; align-items: center; gap: 8px;
+      padding: 4px 14px; display: flex; align-items: center; gap: 8px;
       font-size: 12px; pointer-events: none;
-      transition: opacity 0.35s ease;
     }
-    .dist-pill .val { font-size: 16px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+    .dist-pill .val { font-size: 15px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
     .dist-pill.warn .val { color: var(--warn); }
     .dist-pill.danger .val { color: var(--danger); }
 
-    /* Center Start Camera prompt (shown only before camera starts) */
+    /* Center Start Camera prompt */
     .start-overlay {
       position: absolute; inset: 0; z-index: 15;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -97,21 +91,21 @@
       pointer-events: auto;
       background: rgba(0, 229, 255, 0.92); color: #041018;
       border: none; border-radius: 999px;
-      padding: 14px 28px; font-size: 15px; font-weight: 800;
+      padding: 13px 26px; font-size: 15px; font-weight: 800;
       box-shadow: 0 8px 30px rgba(0, 229, 255, 0.35);
       cursor: pointer;
     }
     .start-hint {
       font-size: 12px; color: #e2e8f0;
-      background: rgba(0,0,0,0.55); padding: 4px 12px; border-radius: 999px;
+      background: rgba(0,0,0,0.58); padding: 4px 12px; border-radius: 999px;
     }
 
     /* Quick Filter Floating Dock (Bottom) */
     .bottom-dock {
       position: absolute; left: 0; right: 0; bottom: 0;
-      padding: 12px 14px max(18px, env(safe-area-inset-bottom));
+      padding: 10px max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
       background: linear-gradient(to top, rgba(0,0,0,0.82), transparent);
-      display: flex; flex-direction: column; gap: 10px;
+      display: flex; flex-direction: column; gap: 8px;
       pointer-events: auto;
     }
 
@@ -119,7 +113,7 @@
       display: flex; gap: 6px; justify-content: center;
     }
     .mode-btn {
-      flex: 1; max-width: 110px; padding: 8px 6px; font-size: 11px; font-weight: 700;
+      flex: 1; max-width: 112px; padding: 7px 6px; font-size: 11px; font-weight: 700;
       border-radius: 999px; border: 1px solid var(--border);
       background: var(--glass); backdrop-filter: blur(12px);
       color: var(--text); cursor: pointer;
@@ -130,18 +124,26 @@
     .sliders-sheet {
       background: var(--glass); backdrop-filter: blur(16px);
       border: 1px solid var(--border); border-radius: 16px;
-      padding: 12px 14px;
+      padding: 10px 14px;
       display: none;
     }
     .sliders-sheet.open { display: block; }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; }
     .ctrl label {
       display: flex; justify-content: space-between;
-      font-size: 11px; color: var(--muted); margin-bottom: 3px;
+      font-size: 11px; color: var(--muted); margin-bottom: 2px;
     }
     .ctrl label span { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
-    input[type=range] { width: 100%; accent-color: var(--accent); height: 22px; margin: 0; }
+    input[type=range] { width: 100%; accent-color: var(--accent); height: 20px; margin: 0; }
+
+    /* Landscape-specific compact tuning */
+    @media (orientation: landscape) {
+      .dist-pill { top: max(10px, env(safe-area-inset-top)); padding: 4px 12px; }
+      .grid-2 { grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
+      .bottom-dock { padding-bottom: max(10px, env(safe-area-inset-bottom)); gap: 6px; }
+      .mode-btn { padding: 6px 10px; max-width: 120px; }
+    }
 
     .split-handle {
       position: absolute; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,0.85);
@@ -176,7 +178,7 @@
     <!-- Initial Fullscreen Camera Trigger -->
     <div class="start-overlay" id="startOverlay">
       <button class="start-btn" id="btnStartMain">Start Fullscreen Camera</button>
-      <div class="start-hint">Controls auto-hide after 4s • Tap screen anytime</div>
+      <div class="start-hint">Auto-hide UI (4s) • Tap ↻ for Landscape</div>
     </div>
 
     <!-- Auto-Hiding UI Layer -->
@@ -190,6 +192,7 @@
           <button class="btn-pill active" id="btnAI">AI</button>
           <button class="btn-pill active" id="btnGrid">Grid</button>
           <button class="btn-pill" id="btnTune">Tune</button>
+          <button class="btn-pill" id="btnRotate" title="Toggle Landscape">↻</button>
           <button class="btn-pill" id="btnFull" title="Fullscreen">⛶</button>
         </div>
       </div>
@@ -247,6 +250,7 @@
     let aiEnabled = true;
     let showGrid = true;
     let currentMode = 0;
+    let isLandscapeLocked = false;
     let hideTimer = null;
 
     let aiModel = null;
@@ -276,7 +280,7 @@
     }
 
     document.getElementById('appRoot').addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.ui-layer') && !e.target.closest('#btnFull')) {
+      if (e.target.closest('.ui-layer') && !e.target.closest('#btnFull') && !e.target.closest('#btnRotate')) {
         wakeUI();
       } else if (uiLayer.classList.contains('hidden')) {
         wakeUI();
@@ -322,12 +326,40 @@
       wakeUI();
     });
 
+    // Landscape Lock Toggle (↻ button)
+    el('btnRotate').addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen?.();
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          if (!isLandscapeLocked) {
+            await screen.orientation.lock('landscape');
+            isLandscapeLocked = true;
+            el('btnRotate').classList.add('active');
+          } else {
+            screen.orientation.unlock?.();
+            isLandscapeLocked = false;
+            el('btnRotate').classList.remove('active');
+          }
+        } else {
+          alert('Rotate your phone sideways to use Landscape mode (auto-rotate must be ON in phone settings).');
+        }
+      } catch (err) {
+        alert('To switch to Landscape mode, turn on Auto-rotate on your phone and tilt it sideways.');
+      }
+      wakeUI();
+    });
+
     el('btnFull').addEventListener('click', (e) => {
       e.stopPropagation();
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen?.().catch(() => {});
       } else {
         document.exitFullscreen?.().catch(() => {});
+        isLandscapeLocked = false;
+        el('btnRotate').classList.remove('active');
       }
       wakeUI();
     });
@@ -361,7 +393,7 @@
     }));
     updateLabels();
 
-    // Start rear camera + attempt fullscreen
+    // Start rear camera + fullscreen
     el('btnStartMain').addEventListener('click', async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -380,7 +412,7 @@
       }
     });
 
-    // Foggy road simulator fallback (before camera starts)
+    // Foggy road simulator fallback
     const simCanvas = document.createElement('canvas');
     simCanvas.width = 640; simCanvas.height = 360;
     const sctx = simCanvas.getContext('2d');
@@ -424,7 +456,7 @@
     }
     setInterval(runDetection, 220);
 
-    // WebGL Shader
+    // WebGL Shader with object-fit: cover UV scaling (prevents stretching in landscape/portrait)
     const vsSrc = `
       attribute vec2 aPos;
       varying vec2 vUv;
@@ -437,9 +469,13 @@
       precision mediump float;
       varying vec2 vUv;
       uniform sampler2D uTex;
-      uniform vec2 uTexel;
+      uniform vec2 uTexel, uUvScale, uUvOffset;
       uniform float uDehaze, uContrast, uSharp, uGamma, uSplit;
       uniform int uMode;
+
+      vec2 coverUv(vec2 uv) {
+        return uv * uUvScale + uUvOffset;
+      }
 
       vec3 applySharpen(vec2 uv) {
         vec3 c = texture2D(uTex, uv).rgb;
@@ -452,12 +488,13 @@
       }
 
       void main() {
-        vec3 orig = texture2D(uTex, vUv).rgb;
+        vec2 uv = coverUv(vUv);
+        vec3 orig = texture2D(uTex, uv).rgb;
         if (vUv.x > uSplit) {
           gl_FragColor = vec4(orig, 1.0);
           return;
         }
-        vec3 col = applySharpen(vUv);
+        vec3 col = applySharpen(uv);
         float airlight = 0.88;
         float t = max(0.25, 1.0 - uDehaze * 0.72);
         col = clamp((col - airlight * (1.0 - t)) / t, 0.0, 1.0);
@@ -470,8 +507,8 @@
           float lum = dot(col, vec3(0.299, 0.587, 0.114));
           col = vec3(lum * 0.25, lum * 1.25, lum * 0.35);
         } else if (uMode == 3) {
-          float gx = dot(texture2D(uTex, vUv + vec2(uTexel.x,0.0)).rgb - texture2D(uTex, vUv - vec2(uTexel.x,0.0)).rgb, vec3(0.33));
-          float gy = dot(texture2D(uTex, vUv + vec2(0.0,uTexel.y)).rgb - texture2D(uTex, vUv - vec2(0.0,uTexel.y)).rgb, vec3(0.33));
+          float gx = dot(texture2D(uTex, uv + vec2(uTexel.x,0.0)).rgb - texture2D(uTex, uv - vec2(uTexel.x,0.0)).rgb, vec3(0.33));
+          float gy = dot(texture2D(uTex, uv + vec2(0.0,uTexel.y)).rgb - texture2D(uTex, uv - vec2(0.0,uTexel.y)).rgb, vec3(0.33));
           float edge = clamp(length(vec2(gx, gy)) * 5.0, 0.0, 1.0);
           col = mix(col * 0.3, vec3(0.0, 0.9, 1.0), edge);
         }
@@ -504,24 +541,24 @@
 
     const uLoc = name => gl.getUniformLocation(prog, name);
 
-    function drawHUD() {
+    function drawHUD(coverScaleX, coverScaleY, coverOffX, coverOffY) {
       const w = hudCanvas.width, h = hudCanvas.height;
       hudCtx.clearRect(0, 0, w, h);
 
       if (showGrid) {
         const hy = h * 0.44;
         hudCtx.save();
-        hudCtx.lineWidth = Math.max(1.5, w * 0.002);
+        hudCtx.lineWidth = Math.max(1.5, w * 0.0018);
         hudCtx.strokeStyle = 'rgba(0, 229, 255, 0.25)';
         hudCtx.beginPath();
-        hudCtx.moveTo(w * 0.42, hy); hudCtx.lineTo(w * 0.08, h * 0.92);
-        hudCtx.moveTo(w * 0.58, hy); hudCtx.lineTo(w * 0.92, h * 0.92);
+        hudCtx.moveTo(w * 0.43, hy); hudCtx.lineTo(w * 0.14, h * 0.94);
+        hudCtx.moveTo(w * 0.57, hy); hudCtx.lineTo(w * 0.86, h * 0.94);
         hudCtx.stroke();
 
         const markers = [
-          { label: '30m', yFrac: 0.14, halfW: 0.13, color: '#2ed573' },
-          { label: '20m', yFrac: 0.25, halfW: 0.20, color: '#ffa502' },
-          { label: '10m', yFrac: 0.44, halfW: 0.31, color: '#ff4757' }
+          { label: '30m', yFrac: 0.14, halfW: 0.11, color: '#2ed573' },
+          { label: '20m', yFrac: 0.25, halfW: 0.17, color: '#ffa502' },
+          { label: '10m', yFrac: 0.44, halfW: 0.26, color: '#ff4757' }
         ];
         markers.forEach(m => {
           const y = hy + (h - hy) * m.yFrac;
@@ -529,7 +566,7 @@
           hudCtx.strokeStyle = m.color; hudCtx.lineWidth = 2;
           hudCtx.beginPath(); hudCtx.moveTo(x1, y); hudCtx.lineTo(x2, y); hudCtx.stroke();
           hudCtx.fillStyle = m.color;
-          hudCtx.font = `bold ${Math.max(12, Math.round(w * 0.016))}px system-ui, sans-serif`;
+          hudCtx.font = `bold ${Math.max(12, Math.round(h * 0.025))}px system-ui, sans-serif`;
           hudCtx.fillText(m.label, x2 + 8, y + 5);
         });
         hudCtx.restore();
@@ -537,8 +574,6 @@
 
       if (!aiEnabled || !useCamera || video.videoWidth === 0) return;
 
-      const scaleX = w / video.videoWidth;
-      const scaleY = h / video.videoHeight;
       const fovRad = (parseFloat(controls.camFov.value) * Math.PI) / 180;
       const focalPx = (video.videoWidth / 2) / Math.tan(fovRad / 2);
 
@@ -555,16 +590,21 @@
           closestClass = det.class;
         }
 
-        const x = bx * scaleX, y = by * scaleY;
-        const rectW = bw * scaleX, rectH = bh * scaleY;
-        const color = estDist < 12 ? '#ff4757' : estDist < 22 ? '#ffa502' : '#2ed573';
+        // Map video coordinates into object-fit: cover canvas space
+        const nx1 = bx / video.videoWidth, ny1 = by / video.videoHeight;
+        const nx2 = (bx + bw) / video.videoWidth, ny2 = (by + bh) / video.videoHeight;
+        const x = ((nx1 - coverOffX) / coverScaleX) * w;
+        const y = ((ny1 - coverOffY) / coverScaleY) * h;
+        const rectW = ((nx2 - nx1) / coverScaleX) * w;
+        const rectH = ((ny2 - ny1) / coverScaleY) * h;
 
+        const color = estDist < 12 ? '#ff4757' : estDist < 22 ? '#ffa502' : '#2ed573';
         hudCtx.save();
         hudCtx.strokeStyle = color; hudCtx.lineWidth = 2.8;
         hudCtx.strokeRect(x, y, rectW, rectH);
 
         const label = `${det.class.toUpperCase()} ${estDist.toFixed(1)}m`;
-        hudCtx.font = `bold ${Math.max(12, Math.round(w * 0.017))}px system-ui, sans-serif`;
+        hudCtx.font = `bold ${Math.max(12, Math.round(h * 0.025))}px system-ui, sans-serif`;
         const tw = hudCtx.measureText(label).width;
         const tagY = Math.max(22, y - 6);
         hudCtx.fillStyle = color;
@@ -600,15 +640,31 @@
 
     function render(t) {
       resize();
+      let srcW, srcH;
       if (useCamera && video.readyState >= 2) {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
-        gl.uniform2f(uLoc('uTexel'), 1 / video.videoWidth, 1 / video.videoHeight);
+        srcW = video.videoWidth; srcH = video.videoHeight;
       } else {
         drawSimulator(t);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, simCanvas);
-        gl.uniform2f(uLoc('uTexel'), 1 / simCanvas.width, 1 / simCanvas.height);
+        srcW = simCanvas.width; srcH = simCanvas.height;
       }
 
+      // Compute object-fit: cover UV scaling
+      const canvasAspect = glCanvas.width / Math.max(1, glCanvas.height);
+      const srcAspect = srcW / Math.max(1, srcH);
+      let uvScaleX = 1, uvScaleY = 1;
+      if (canvasAspect > srcAspect) {
+        uvScaleY = srcAspect / canvasAspect;
+      } else {
+        uvScaleX = canvasAspect / srcAspect;
+      }
+      const uvOffX = (1 - uvScaleX) * 0.5;
+      const uvOffY = (1 - uvScaleY) * 0.5;
+
+      gl.uniform2f(uLoc('uTexel'), 1 / srcW, 1 / srcH);
+      gl.uniform2f(uLoc('uUvScale'), uvScaleX, uvScaleY);
+      gl.uniform2f(uLoc('uUvOffset'), uvOffX, uvOffY);
       gl.uniform1f(uLoc('uDehaze'), parseFloat(controls.dehaze.value));
       gl.uniform1f(uLoc('uContrast'), parseFloat(controls.contrast.value));
       gl.uniform1f(uLoc('uSharp'), parseFloat(controls.sharp.value));
@@ -617,7 +673,7 @@
       gl.uniform1i(uLoc('uMode'), currentMode);
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      drawHUD();
+      drawHUD(uvScaleX, uvScaleY, uvOffX, uvOffY);
       requestAnimationFrame(render);
     }
     requestAnimationFrame(render);

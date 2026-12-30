@@ -51,24 +51,24 @@
     .topbar {
       position: absolute; top: 0; left: 0; right: 0;
       display: flex; align-items: center; justify-content: space-between;
-      padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left));
-      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+      background: linear-gradient(to bottom, rgba(0,0,0,0.78), transparent);
       pointer-events: auto;
     }
-    .brand { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; letter-spacing: 0.3px; }
+    .brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; letter-spacing: 0.2px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--safe); box-shadow: 0 0 8px var(--safe); }
     .dot.sim { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
 
-    .actions { display: flex; gap: 6px; align-items: center; }
+    .actions { display: flex; gap: 5px; align-items: center; flex-wrap: nowrap; }
     .btn-pill {
       background: var(--glass); backdrop-filter: blur(12px);
       color: var(--text); border: 1px solid var(--border);
-      border-radius: 999px; padding: 6px 10px;
+      border-radius: 999px; padding: 6px 9px;
       font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .btn-pill.active { border-color: var(--accent); color: var(--accent); }
 
-    /* Floating Info Icon (auto-hides with ui-layer) */
+    /* Floating Info Icon */
     .info-fab {
       position: absolute;
       left: max(14px, env(safe-area-inset-left));
@@ -90,7 +90,7 @@
     }
     .info-fab:active { transform: scale(0.92); background: rgba(0, 229, 255, 0.2); }
 
-    /* Animated Credit Modal ("By Sukhvinder Singh") */
+    /* Animated Credit Modal */
     .credit-overlay {
       position: absolute; inset: 0; z-index: 30;
       display: flex; align-items: center; justify-content: center;
@@ -99,9 +99,7 @@
       opacity: 0; pointer-events: none;
       transition: opacity 0.35s ease;
     }
-    .credit-overlay.show {
-      opacity: 1; pointer-events: auto;
-    }
+    .credit-overlay.show { opacity: 1; pointer-events: auto; }
     .credit-card {
       position: relative;
       padding: 22px 32px;
@@ -114,10 +112,7 @@
       opacity: 0;
       transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.35s ease;
     }
-    .credit-overlay.show .credit-card {
-      transform: scale(1) translateY(0);
-      opacity: 1;
-    }
+    .credit-overlay.show .credit-card { transform: scale(1) translateY(0); opacity: 1; }
     .credit-title {
       font-size: 11px; letter-spacing: 2.2px; text-transform: uppercase;
       color: var(--muted); margin-bottom: 6px;
@@ -130,9 +125,7 @@
       -webkit-text-fill-color: transparent;
       animation: shimmer 3s linear infinite;
     }
-    .credit-sub {
-      font-size: 11px; color: var(--muted); margin-top: 8px; opacity: 0.85;
-    }
+    .credit-sub { font-size: 11px; color: var(--muted); margin-top: 8px; opacity: 0.85; }
     @keyframes shimmer {
       0% { background-position: 0% center; }
       100% { background-position: 250% center; }
@@ -178,10 +171,7 @@
       display: flex; flex-direction: column; gap: 8px;
       pointer-events: auto;
     }
-
-    .modes-row {
-      display: flex; gap: 6px; justify-content: center;
-    }
+    .modes-row { display: flex; gap: 6px; justify-content: center; }
     .mode-btn {
       flex: 1; max-width: 112px; padding: 7px 6px; font-size: 11px; font-weight: 700;
       border-radius: 999px; border: 1px solid var(--border);
@@ -207,7 +197,6 @@
     .ctrl label span { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
     input[type=range] { width: 100%; accent-color: var(--accent); height: 20px; margin: 0; }
 
-    /* Landscape-specific compact tuning */
     @media (orientation: landscape) {
       .dist-pill { top: max(10px, env(safe-area-inset-top)); padding: 4px 12px; }
       .grid-2 { grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
@@ -249,7 +238,7 @@
     <!-- Initial Fullscreen Camera Trigger -->
     <div class="start-overlay" id="startOverlay">
       <button class="start-btn" id="btnStartMain">Start Fullscreen Camera</button>
-      <div class="start-hint">Auto-hide UI (4s) • Tap ↻ for Landscape</div>
+      <div class="start-hint">Auto-hide UI (4s) • Stab EIS + Landscape ↻</div>
     </div>
 
     <!-- Animated Info Credit Overlay -->
@@ -269,6 +258,7 @@
           <span>Fog Clear</span>
         </div>
         <div class="actions">
+          <button class="btn-pill active" id="btnStab" title="Digital Stabilizer">Stab</button>
           <button class="btn-pill active" id="btnAI">AI</button>
           <button class="btn-pill active" id="btnGrid">Grid</button>
           <button class="btn-pill" id="btnTune">Tune</button>
@@ -298,6 +288,10 @@
             <div class="ctrl">
               <label>Gamma <span id="vGamma">0.90</span></label>
               <input type="range" id="gamma" min="0.5" max="1.6" step="0.02" value="0.90">
+            </div>
+            <div class="ctrl">
+              <label>Stabilizer <span id="vStab">70%</span></label>
+              <input type="range" id="stabStrength" min="0" max="1" step="0.05" value="0.70">
             </div>
             <div class="ctrl">
               <label>Split View <span id="vSplit">100%</span></label>
@@ -331,11 +325,17 @@
     const creditOverlay = document.getElementById('creditOverlay');
 
     let useCamera = false;
+    let stabEnabled = true;
     let aiEnabled = true;
     let showGrid = true;
     let currentMode = 0;
     let isLandscapeLocked = false;
     let hideTimer = null;
+
+    // Digital Stabilization (EIS) state
+    let stabX = 0, stabY = 0;
+    let targetStabX = 0, targetStabY = 0;
+    const MAX_SHIFT = 0.036; // Matches ~8% crop margin
 
     let aiModel = null;
     let isDetecting = false;
@@ -349,10 +349,32 @@
     const el = id => document.getElementById(id);
     const controls = {
       dehaze: el('dehaze'), contrast: el('contrast'), sharp: el('sharp'),
-      gamma: el('gamma'), split: el('split'), camFov: el('camFov')
+      gamma: el('gamma'), stabStrength: el('stabStrength'),
+      split: el('split'), camFov: el('camFov')
     };
 
-    // Auto-hide UI after 4 seconds of inactivity
+    // Motion sensor listener for EIS smoothing
+    function initMotionSensor() {
+      const handler = (e) => {
+        if (!stabEnabled) { targetStabX = 0; targetStabY = 0; return; }
+        const acc = e.acceleration || e.accelerationIncludingGravity;
+        if (!acc) return;
+        const strength = parseFloat(controls.stabStrength.value);
+        const ax = (acc.x || 0) * 0.004 * strength;
+        const ay = (acc.y || 0) * 0.004 * strength;
+        targetStabX = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT, -ax));
+        targetStabY = Math.max(-MAX_SHIFT, Math.min(MAX_SHIFT,  ay));
+      };
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().then(res => {
+          if (res === 'granted') window.addEventListener('devicemotion', handler);
+        }).catch(() => {});
+      } else {
+        window.addEventListener('devicemotion', handler);
+      }
+    }
+
+    // Auto-hide UI after 4 seconds
     function wakeUI() {
       uiLayer.classList.remove('hidden');
       clearTimeout(hideTimer);
@@ -363,7 +385,6 @@
       }, 4000);
     }
 
-    // Floating Info button -> animated credit overlay
     el('btnInfo').addEventListener('click', (e) => {
       e.stopPropagation();
       creditOverlay.classList.add('show');
@@ -388,7 +409,6 @@
       }
     });
 
-    // Load COCO-SSD model silently
     async function loadAI() {
       try {
         el('distLabel').textContent = 'AI Loading...';
@@ -400,7 +420,14 @@
     }
     loadAI();
 
-    // Controls toggle
+    el('btnStab').addEventListener('click', (e) => {
+      e.stopPropagation();
+      stabEnabled = !stabEnabled;
+      el('btnStab').classList.toggle('active', stabEnabled);
+      if (!stabEnabled) { targetStabX = 0; targetStabY = 0; }
+      wakeUI();
+    });
+
     el('btnTune').addEventListener('click', (e) => {
       e.stopPropagation();
       slidersSheet.classList.toggle('open');
@@ -424,7 +451,6 @@
       wakeUI();
     });
 
-    // Landscape Lock Toggle (↻ button)
     el('btnRotate').addEventListener('click', async (e) => {
       e.stopPropagation();
       try {
@@ -442,10 +468,10 @@
             el('btnRotate').classList.remove('active');
           }
         } else {
-          alert('Rotate your phone sideways to use Landscape mode (auto-rotate must be ON in phone settings).');
+          alert('Rotate your phone sideways to use Landscape mode (auto-rotate must be ON).');
         }
       } catch (err) {
-        alert('To switch to Landscape mode, turn on Auto-rotate on your phone and tilt it sideways.');
+        alert('Turn on Auto-rotate on your phone and tilt it sideways for Landscape mode.');
       }
       wakeUI();
     });
@@ -477,6 +503,7 @@
       el('vContrast').textContent = Number(controls.contrast.value).toFixed(2);
       el('vSharp').textContent = Number(controls.sharp.value).toFixed(2);
       el('vGamma').textContent = Number(controls.gamma.value).toFixed(2);
+      el('vStab').textContent = Math.round(controls.stabStrength.value * 100) + '%';
       el('vSplit').textContent = Math.round(controls.split.value * 100) + '%';
       el('vFov').textContent = controls.camFov.value + '°';
 
@@ -491,8 +518,8 @@
     }));
     updateLabels();
 
-    // Start rear camera + fullscreen
     el('btnStartMain').addEventListener('click', async () => {
+      initMotionSensor();
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
@@ -541,7 +568,6 @@
       sctx.fillStyle = veil; sctx.fillRect(0, 0, w, h);
     }
 
-    // Periodic AI vehicle detection
     async function runDetection() {
       if (aiModel && aiEnabled && useCamera && video.readyState >= 2 && !isDetecting) {
         isDetecting = true;
@@ -554,7 +580,6 @@
     }
     setInterval(runDetection, 220);
 
-    // WebGL Shader with object-fit: cover UV scaling
     const vsSrc = `
       attribute vec2 aPos;
       varying vec2 vUv;
@@ -572,7 +597,7 @@
       uniform int uMode;
 
       vec2 coverUv(vec2 uv) {
-        return uv * uUvScale + uUvOffset;
+        return clamp(uv * uUvScale + uUvOffset, 0.0, 1.0);
       }
 
       vec3 applySharpen(vec2 uv) {
@@ -747,16 +772,23 @@
         srcW = simCanvas.width; srcH = simCanvas.height;
       }
 
+      // Smooth EIS damping
+      stabX += (targetStabX - stabX) * 0.16;
+      stabY += (targetStabY - stabY) * 0.16;
+      targetStabX *= 0.90;
+      targetStabY *= 0.90;
+
+      const stabZoom = stabEnabled ? 0.92 : 1.0; // 8% crop margin when EIS is ON
       const canvasAspect = glCanvas.width / Math.max(1, glCanvas.height);
       const srcAspect = srcW / Math.max(1, srcH);
-      let uvScaleX = 1, uvScaleY = 1;
+      let uvScaleX = stabZoom, uvScaleY = stabZoom;
       if (canvasAspect > srcAspect) {
-        uvScaleY = srcAspect / canvasAspect;
+        uvScaleY *= (srcAspect / canvasAspect);
       } else {
-        uvScaleX = canvasAspect / srcAspect;
+        uvScaleX *= (canvasAspect / srcAspect);
       }
-      const uvOffX = (1 - uvScaleX) * 0.5;
-      const uvOffY = (1 - uvScaleY) * 0.5;
+      const uvOffX = (1 - uvScaleX) * 0.5 + (stabEnabled ? stabX : 0);
+      const uvOffY = (1 - uvScaleY) * 0.5 + (stabEnabled ? stabY : 0);
 
       gl.uniform2f(uLoc('uTexel'), 1 / srcW, 1 / srcH);
       gl.uniform2f(uLoc('uUvScale'), uvScaleX, uvScaleY);

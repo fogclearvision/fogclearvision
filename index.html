@@ -63,47 +63,55 @@
     .btn-pill {
       background: var(--glass); backdrop-filter: blur(12px);
       color: var(--text); border: 1px solid var(--border);
-      border-radius: 999px; padding: 6px 9px;
+      border-radius: 999px; padding: 6px 10px;
       font-size: 11px; font-weight: 600; cursor: pointer;
     }
     .btn-pill.active { border-color: var(--accent); color: var(--accent); }
 
-    /* Larger, easy-to-tap Landscape Rotate button */
-    #btnRotate {
-      width: 38px;
-      height: 38px;
-      padding: 0;
-      font-size: 20px;
-      font-weight: 800;
-      line-height: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-color: rgba(0, 229, 255, 0.45);
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
-    }
-
-    /* Floating Info Icon */
-    .info-fab {
+    /* Left Floating Action Stack (Fullscreen, Landscape, Info — all same 34px size) */
+    .left-fab-stack {
       position: absolute;
       left: max(14px, env(safe-area-inset-left));
       bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
-      width: 34px; height: 34px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 12;
+      pointer-events: auto;
+    }
+    .fab-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
       border-radius: 50%;
       background: var(--glass);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(0, 229, 255, 0.45);
       color: var(--accent);
-      font-size: 15px; font-weight: 800; font-style: italic;
-      font-family: Georgia, serif;
-      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
       cursor: pointer;
-      pointer-events: auto;
-      z-index: 12;
-      transition: transform 0.2s ease, background 0.2s ease;
+      transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease;
     }
-    .info-fab:active { transform: scale(0.92); background: rgba(0, 229, 255, 0.2); }
+    .fab-btn.active {
+      background: rgba(0, 229, 255, 0.22);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+    .fab-btn:active {
+      transform: scale(0.92);
+      background: rgba(0, 229, 255, 0.25);
+    }
+    #btnInfo {
+      font-size: 15px;
+      font-weight: 800;
+      font-style: italic;
+      font-family: Georgia, serif;
+    }
 
     /* Animated Credit Modal */
     .credit-overlay {
@@ -148,7 +156,7 @@
 
     /* Minimal Distance Pill */
     .dist-pill {
-      position: absolute; top: max(56px, calc(env(safe-area-inset-top) + 46px)); left: 50%;
+      position: absolute; top: max(54px, calc(env(safe-area-inset-top) + 42px)); left: 50%;
       transform: translateX(-50%); z-index: 8;
       background: rgba(8, 12, 18, 0.72); backdrop-filter: blur(10px);
       border: 1px solid var(--border); border-radius: 999px;
@@ -217,7 +225,7 @@
       .grid-2 { grid-template-columns: repeat(3, 1fr); gap: 6px 14px; }
       .bottom-dock { padding-bottom: max(10px, env(safe-area-inset-bottom)); gap: 6px; }
       .mode-btn { padding: 6px 10px; max-width: 120px; }
-      .info-fab { bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)); }
+      .left-fab-stack { bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)); gap: 8px; }
     }
 
     .split-handle {
@@ -277,13 +285,15 @@
           <button class="btn-pill active" id="btnAI">AI</button>
           <button class="btn-pill active" id="btnGrid">Grid</button>
           <button class="btn-pill" id="btnTune">Tune</button>
-          <button class="btn-pill" id="btnRotate" title="Toggle Landscape">↻</button>
-          <button class="btn-pill" id="btnFull" title="Fullscreen">⛶</button>
         </div>
       </div>
 
-      <!-- Floating Info Icon -->
-      <button class="info-fab" id="btnInfo" title="Info">i</button>
+      <!-- Left Vertical Stack: Fullscreen, Landscape, Info (all 34px x 34px) -->
+      <div class="left-fab-stack">
+        <button class="fab-btn" id="btnFull" title="Fullscreen">⛶</button>
+        <button class="fab-btn" id="btnRotate" title="Toggle Landscape">↻</button>
+        <button class="fab-btn" id="btnInfo" title="Info">i</button>
+      </div>
 
       <div class="bottom-dock">
         <div class="sliders-sheet" id="slidersSheet">
@@ -411,8 +421,8 @@
     });
 
     document.getElementById('appRoot').addEventListener('pointerdown', (e) => {
-      if (e.target.closest('#creditOverlay') || e.target.closest('#btnInfo')) return;
-      if (e.target.closest('.ui-layer') && !e.target.closest('#btnFull') && !e.target.closest('#btnRotate')) {
+      if (e.target.closest('#creditOverlay') || e.target.closest('#btnInfo') || e.target.closest('#btnFull') || e.target.closest('#btnRotate')) return;
+      if (e.target.closest('.ui-layer')) {
         wakeUI();
       } else if (uiLayer.classList.contains('hidden')) {
         wakeUI();
@@ -493,12 +503,18 @@
       e.stopPropagation();
       if (!document.fullscreenElement) {
         document.documentElement.requestFullscreen?.().catch(() => {});
+        el('btnFull').classList.add('active');
       } else {
         document.exitFullscreen?.().catch(() => {});
         isLandscapeLocked = false;
         el('btnRotate').classList.remove('active');
+        el('btnFull').classList.remove('active');
       }
       wakeUI();
+    });
+
+    document.addEventListener('fullscreenchange', () => {
+      el('btnFull').classList.toggle('active', !!document.fullscreenElement);
     });
 
     document.querySelectorAll('.mode-btn').forEach(btn => {
